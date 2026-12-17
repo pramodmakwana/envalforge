@@ -1,0 +1,6 @@
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.evalforge/runs/
+.evalforge/reports/

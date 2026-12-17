@@ -1,0 +1,46 @@
+# Release gate for an AI agent: runs the eval suite on every PR and blocks the merge
+# when the gate fails (evalforge exits 1). Add ANTHROPIC_API_KEY as a repository secret.
+name: evalforge
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  offline:
+    # Fast, free, deterministic: checks the suites, graders and gate wiring.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e '.[dev]'
+      - run: pytest -q
+      - run: evalforge ci examples/suites/support_agent.yaml --agent mock --judge mock -g examples/gate.yaml --baseline none
+
+  release-gate:
+    # Real agent vs the committed baseline in .evalforge/baselines/.
+    runs-on: ubuntu-latest
+    needs: offline
+    if: ${{ github.event_name == 'pull_request' }}
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e .
+      - name: Run evals and apply the release gate
+        run: |
+          evalforge ci examples/suites/support_agent.yaml \
+            -g examples/gate.yaml --trials 2 \
+            --report evalforge-report.html --summary-md evalforge-summary.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evalforge-report
+          path: |
+            evalforge-report.html
+            evalforge-summary.md
+            .evalforge/runs/

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evalforge"
+version = "0.1.0"
+description = "Evaluation and release-gating platform for AI agents"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "anthropic>=2.22",
+  "pydantic>=2.6",
+  "pyyaml>=6",
+  "click>=8.1",
+  "jinja2>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+evalforge = "evalforge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["evalforge*"]
+
+[tool.setuptools.package-data]
+evalforge = ["templates/*.html"]

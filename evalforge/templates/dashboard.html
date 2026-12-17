@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EvalForge dashboard</title>
+{% include "_style.html" %}
+</head><body><div class="ef">
+<button class="toggle" onclick="efToggleTheme()">Theme</button>
+<h1>EvalForge dashboard</h1>
+<div class="muted">{{ runs|length }} runs across {{ suites|length }} suite{{ '' if suites|length == 1 else 's' }} · generated {{ generated }}</div>
+
+{% for name, sruns in suites.items() %}
+{% set latest = sruns[-1] %}
+<h2>{{ name }}</h2>
+<div class="tiles">
+  <div class="tile"><div class="k">Latest pass rate</div><div class="v">{{ pct(latest.summary.pass_rate) }}</div><div class="delta">{{ latest.summary.passed }} / {{ latest.summary.total }} · {{ latest.agent }}</div></div>
+  <div class="tile"><div class="k">Latest mean score</div><div class="v">{{ '%.2f' % latest.summary.mean_score }}</div><div class="delta">run {{ latest.run_id }}</div></div>
+  <div class="tile"><div class="k">Baseline</div><div class="v">{{ pct(baselines[name].summary.pass_rate) if baselines.get(name) else '–' }}</div><div class="delta">{{ baselines[name].run_id if baselines.get(name) else 'none promoted' }}</div></div>
+</div>
+{% if sruns|length > 1 %}
+<div class="legend"><span><i style="background:var(--series-1)"></i>Pass rate</span><span><i style="background:repeating-linear-gradient(90deg,var(--series-2) 0 5px,transparent 5px 8px)"></i>Mean score (dashed)</span></div>
+<div class="chart" data-points='{{ points[name]|tojson }}'></div>
+{% endif %}
+<table style="margin-top:10px"><tr><th>Run</th><th>Agent</th><th>Started</th><th class="num">Pass rate</th><th class="num">Mean score</th><th class="num">Errors</th><th class="num">p95 latency</th><th>Report</th></tr>
+{% for r in sruns|reverse %}<tr><td><code>{{ r.run_id }}</code></td><td>{{ r.agent }}</td><td class="muted">{{ r.started_at }}</td>
+<td class="num">{{ pct(r.summary.pass_rate) }}</td><td class="num">{{ '%.2f' % r.summary.mean_score }}</td><td class="num">{{ r.summary.errored }}</td><td class="num">{{ ms(r.summary.p95_latency_ms) }}</td>
+<td>{% if links.get(r.run_id) %}<a href="{{ links[r.run_id] }}">open</a>{% endif %}</td></tr>{% endfor %}
+</table>
+{% endfor %}
+{% if not runs %}<p class="muted">No runs yet. Run <code>evalforge run &lt;suite.yaml&gt;</code> first.</p>{% endif %}
+</div>
+<script>
+// Two series on one 0..1 axis: pass rate (series-1) and mean score (series-2), with crosshair tooltip.
+document.querySelectorAll(".chart").forEach(el => {
+  const pts = JSON.parse(el.dataset.points), W = 720, H = 200, L = 40, R = 90, T = 10, B = 24;
+  const x = i => L + (pts.length === 1 ? 0 : i * (W - L - R) / (pts.length - 1));
+  const y = v => T + (1 - v) * (H - T - B);
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Pass rate and mean score per run; see the table below for values");
+  const add = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; svg.appendChild(n); return n; };
+  [0, 0.5, 1].forEach(v => { add("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--border)", "stroke-width": 1});
+    add("text", {x: L - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--text-secondary)"}, Math.round(v * 100) + "%"); });
+  const series = [["mean_score", "var(--series-2)", "Mean score", "6 4"], ["pass_rate", "var(--series-1)", "Pass rate", ""]];
+  series.forEach(([k, c, name, dash]) => {
+    add("polyline", {points: pts.map((p, i) => `${x(i)},${y(p[k])}`).join(" "), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round", "stroke-dasharray": dash});
+    pts.forEach((p, i) => add("circle", {cx: x(i), cy: y(p[k]), r: 4, fill: c, stroke: "var(--surface-1)", "stroke-width": 2}));
+  });
+  // direct labels at line ends, nudged apart if they collide
+  let ly = series.map(([k]) => y(pts[pts.length - 1][k]));
+  if (Math.abs(ly[0] - ly[1]) < 14) { const m = (ly[0] + ly[1]) / 2, up = ly[0] <= ly[1] ? -7 : 7; ly = [m + up, m - up]; }
+  series.forEach(([k, c, name], j) => add("text", {x: W - R + 8, y: ly[j] + 4, "font-size": 11, fill: "var(--text-primary)"}, name));
+  const cross = add("line", {y1: T, y2: H - B, stroke: "var(--text-secondary)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden"});
+  el.appendChild(svg);
+  const tip = document.createElement("div"); tip.className = "tip"; el.appendChild(tip);
+  svg.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) * W / r.width;
+    let i = 0, best = Infinity; pts.forEach((_, j) => { const d = Math.abs(x(j) - sx); if (d < best) { best = d; i = j; } });
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    const p = pts[i];
+    tip.innerHTML = `<b>${p.run_id}</b><br>${p.agent}<br>Pass rate ${(p.pass_rate * 100).toFixed(1)}%<br>Mean score ${p.mean_score.toFixed(2)}`;
+    tip.style.display = "block";
+    const px = x(i) * r.width / W; tip.style.left = Math.min(px + 12, r.width - tip.offsetWidth) + "px"; tip.style.top = "0px";
+  });
+  svg.addEventListener("mouseleave", () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); });
+});
+</script>
+</body></html>

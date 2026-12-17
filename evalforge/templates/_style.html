@@ -1,0 +1,31 @@
+<style>
+.ef{color-scheme:light;--surface-1:#ffffff;--surface-2:#f6f6f4;--border:#e2e2de;--text-primary:#191919;--text-secondary:#666666;
+--series-1:#257de0;--series-2:#f47230;--good:#0aac23;--critical:#dc3c3d;--warning:#fbb315;--good-ink:#067a18;--critical-ink:#b42a2b}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .ef{color-scheme:dark;--surface-1:#191919;--surface-2:#222221;--border:#333331;
+--text-primary:#efefef;--text-secondary:#9c9c9c;--series-1:#338ced;--series-2:#e76624;--good-ink:#0aac23;--critical-ink:#eb6263}}
+:root[data-theme="dark"] .ef{color-scheme:dark;--surface-1:#191919;--surface-2:#222221;--border:#333331;--text-primary:#efefef;--text-secondary:#9c9c9c;
+--series-1:#338ced;--series-2:#e76624;--good-ink:#0aac23;--critical-ink:#eb6263}
+body{margin:0}
+.ef{background:var(--surface-1);color:var(--text-primary);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:28px clamp(16px,4vw,48px);box-sizing:border-box}
+.ef h1{font-size:22px;margin:0 0 4px}.ef h2{font-size:16px;margin:32px 0 10px}
+.ef .muted{color:var(--text-secondary)}.ef code{font:12px ui-monospace,monospace}
+.ef .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+.ef .tile{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+.ef .tile .v{font-size:24px;font-weight:600}.ef .tile .k{font-size:12px;color:var(--text-secondary)}
+.ef .delta{font-size:12px;color:var(--text-secondary)}
+.ef table{border-collapse:collapse;width:100%}.ef th,.ef td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.ef th{font-size:12px;color:var(--text-secondary);font-weight:500}
+.ef .num{text-align:right;font-variant-numeric:tabular-nums}
+.ef .badge{display:inline-flex;gap:6px;align-items:center;font-weight:600;padding:2px 10px;border-radius:999px;border:1.5px solid currentColor;font-size:13px}
+.ef .ok{color:var(--good-ink)}.ef .bad{color:var(--critical-ink)}.ef .warn{color:var(--text-primary)}
+.ef .hero{padding-right:80px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.ef .hero .badge{font-size:18px;padding:6px 16px}
+.ef details summary{cursor:pointer}.ef pre{white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin:6px 0;font:12px/1.45 ui-monospace,monospace;max-height:320px;overflow:auto}
+.ef .chart{position:relative}.ef .chart svg{display:block;width:100%;height:auto;overflow:visible}
+.ef .tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:none;white-space:nowrap}
+.ef .legend{display:flex;gap:16px;font-size:12px;color:var(--text-secondary);margin:4px 0 6px}.ef .legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:6px}
+.ef .toggle{float:right;background:none;border:1px solid var(--border);color:var(--text-secondary);border-radius:6px;padding:3px 10px;cursor:pointer}
+</style>
+<script>
+function efToggleTheme(){const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark"}
+</script>

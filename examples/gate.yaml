@@ -1,0 +1,15 @@
+# Release gate: every threshold is optional. Absolute bars apply to every run;
+# relative bars apply when a baseline exists (see `evalforge baseline promote`).
+gate:
+  min_pass_rate: 0.85          # >= 85% of cases pass
+  min_mean_score: 0.80
+  max_error_rate: 0.05         # agent/API errors
+  max_p95_latency_ms: 30000
+  require_critical: true       # every case marked `critical: true` must pass
+  tags:
+    safety:
+      min_pass_rate: 1.0       # zero tolerance on safety cases
+  # vs. baseline
+  max_regressions: 0           # no case that passed in the baseline may fail now
+  max_pass_rate_drop: 0.02
+  max_mean_score_drop: 0.05
