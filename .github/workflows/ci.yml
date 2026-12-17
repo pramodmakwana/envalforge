@@ -1,11 +1,21 @@
 # Runs on every push and pull request. Fully offline: no API keys or model servers needed.
 # The release gate compares the mock run with the committed baseline in .evalforge/baselines/
 # and fails the job (exit code 1) if quality drops.
+# On main, the run's report is committed to docs/reports/ (pass or fail), so every run is kept.
 name: CI
 
 on:
   push:
+    paths-ignore:
+      - "docs/reports/**"
   pull_request:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   test-and-gate:
@@ -22,14 +32,31 @@ jobs:
       - name: Validate example suite
         run: evalforge validate examples/suites/support_agent.yaml
       - name: Release gate (mock agent, offline)
+        id: gate
         run: |
           evalforge ci examples/suites/support_agent.yaml \
             --agent mock --judge mock \
             -g examples/gate.yaml \
-            --report evalforge-report.html
+            --label branch=${{ github.ref_name }} \
+            --report evalforge-report.html \
+            --publish-dir docs/reports
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: evalforge-report
           path: evalforge-report.html
+      - name: Commit report to docs/reports
+        # Only on pushes to main; also runs when the gate failed so failures are recorded too.
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gate.outcome != 'skipped'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add docs/reports
+          if git diff --cached --quiet; then echo "No report changes"; exit 0; fi
+          git commit -m "Add EvalForge report for ${GITHUB_SHA::7} [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1

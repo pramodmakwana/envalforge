@@ -98,3 +98,22 @@ def test_run_file_roundtrip(tmp_path, example_suite):
     data = json.loads(p.read_text())
     assert data["run_id"] == run.run_id
     assert Store(tmp_path).resolve_run("latest").run_id == run.run_id
+
+
+def test_publish_dir(tmp_path, example_suite, example_gate):
+    r = CliRunner()
+    root, docs = str(tmp_path / ".ef"), tmp_path / "docs" / "reports"
+    for extra in ([], ["--set", "fail_cases=[upgrade-math]"]):
+        res = r.invoke(main, ["--root", root, "ci", str(example_suite), "--agent", "mock", "--judge", "mock",
+                              "-g", str(example_gate), "--baseline", "none", "--publish-dir", str(docs), *extra])
+        assert res.exit_code in (0, 1), res.output
+    runs = sorted((docs / "data" / "support-agent").glob("*.json"))
+    assert len(runs) == 2
+    for p in runs:
+        assert (docs / "support-agent" / f"{p.stem}.html").exists()
+        assert (docs / "support-agent" / f"{p.stem}.md").exists()
+    index = (docs / "index.html").read_text()
+    assert all(f"support-agent/{p.stem}.html" in index for p in runs)
+    assert "RELEASE GATE" in (docs / "support-agent" / "latest.html").read_text()
+    res = r.invoke(main, ["--root", root, "publish", "--dir", str(tmp_path / "d2")])
+    assert res.exit_code == 0 and (tmp_path / "d2" / "index.html").exists()

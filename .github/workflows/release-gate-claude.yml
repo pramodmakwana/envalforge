@@ -1,9 +1,12 @@
 # Optional: run the real release gate against Claude. Start it by hand from the Actions tab.
-# Needs a repository secret named ANTHROPIC_API_KEY.
+# Needs a repository secret named ANTHROPIC_API_KEY. The report is committed to docs/reports/.
 name: Release gate (Claude)
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   release-gate:
@@ -17,10 +20,12 @@ jobs:
           python-version: "3.12"
       - run: pip install -e .
       - name: Run evals and apply the release gate
+        id: gate
         run: |
           evalforge ci examples/suites/support_agent.yaml \
-            -g examples/gate.yaml --trials 2 \
-            --report evalforge-report.html --summary-md evalforge-summary.md
+            -g examples/gate.yaml --trials 2 --baseline none \
+            --report evalforge-report.html --summary-md evalforge-summary.md \
+            --publish-dir docs/reports
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -28,3 +33,12 @@ jobs:
           path: |
             evalforge-report.html
             evalforge-summary.md
+      - name: Commit report to docs/reports
+        if: always() && steps.gate.outcome != 'skipped'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add docs/reports
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Add Claude release-gate report [skip ci]"
+          git pull --rebase origin ${GITHUB_REF_NAME} && git push origin HEAD:${GITHUB_REF_NAME}

@@ -17,6 +17,30 @@ The dashboard tracks pass rate and mean score across runs and links each run's r
 
 ![EvalForge dashboard with pass-rate and mean-score trend](docs/images/dashboard.png)
 
+## Saved reports
+
+Every evaluation run can save its report into the repo under `docs/reports/`:
+
+- [`docs/reports/index.html`](docs/reports/index.html): dashboard of every saved run
+- `docs/reports/<suite>/latest.html` and `latest.md`: the newest report and its Markdown summary
+- `docs/reports/<suite>/<run_id>.html` / `.md`: one report per run, kept forever
+- `docs/reports/data/<suite>/<run_id>.json`: the raw results behind the dashboard
+
+CI does this automatically on every push to `main` (pass or fail) and commits the files back with
+`[skip ci]`. For runs on your own machine, add `--publish-dir docs/reports`, then commit:
+
+```bash
+evalforge ci examples/suites/support_agent.yaml --agent ollama --model qwen2.5:1.5b \
+  --judge ollama --judge-model qwen2.5:3b -g examples/gate.yaml --publish-dir docs/reports
+git add docs/reports && git commit -m "Add eval report" && git push
+```
+
+`evalforge publish [RUN] --dir docs/reports` saves an existing run the same way.
+
+To browse the reports as a website, turn on GitHub Pages: repo **Settings → Pages → Build and
+deployment → Deploy from a branch → `main` / `/docs`**. They then appear at
+<https://pramodmakwana.github.io/envalforge/>.
+
 ## Architecture
 
 ```mermaid
@@ -197,10 +221,11 @@ missing credentials. In GitHub Actions the Markdown summary is also written to t
 | `evalforge compare [RUN]` | diff a run against the baseline: regressions, fixes, new, removed |
 | `evalforge baseline promote [RUN]` / `show SUITE` | manage `.evalforge/baselines/<suite>.json` |
 | `evalforge report [RUN]` | HTML report for one run |
+| `evalforge publish [RUN] --dir docs/reports` | save a run's report, summary and data into the repo and rebuild the dashboard |
 | `evalforge dashboard` | static dashboard of every run, with trend chart and per-run reports |
 | `evalforge validate SUITE` | check a suite without running it |
 
-Common run flags: `--ollama-host URL`, `--trials N`, `-j/--concurrency`, `--tag`, `--case`, `--label key=value`,
+Common run flags: `--publish-dir DIR`, `--ollama-host URL`, `--trials N`, `-j/--concurrency`, `--tag`, `--case`, `--label key=value`,
 `--set key=value`, `--judge mock|claude`, `--judge-model`. Storage root: `--root` or `EVALFORGE_ROOT`.
 
 Commit `.evalforge/baselines/` so CI compares against a reviewed baseline. Runs and reports are
@@ -211,9 +236,11 @@ gitignored.
 - `.github/workflows/ci.yml` runs on every push and pull request. It is fully offline: unit tests,
   suite validation, then `evalforge ci` with the mock agent and mock judge against the committed
   baseline in `.evalforge/baselines/`. The HTML report is uploaded as a build artifact. This is the
-  workflow behind the badge.
+  workflow behind the badge. On pushes to `main` it also commits the run's report to
+  `docs/reports/` (see Saved reports).
 - `.github/workflows/release-gate-claude.yml` runs the real gate against Claude. Start it by hand
-  from the Actions tab after adding an `ANTHROPIC_API_KEY` repository secret.
+  from the Actions tab after adding an `ANTHROPIC_API_KEY` repository secret. Its report is
+  committed to `docs/reports/` too.
 
 To refresh the committed baseline after an intended change:
 `evalforge run examples/suites/support_agent.yaml --agent mock --judge mock && evalforge baseline promote latest`.
@@ -231,6 +258,7 @@ evalforge/
   compare.py   baseline diff
   gate.py      thresholds -> pass/fail checks
   report.py    HTML report, dashboard, Markdown summary
+  publish.py   save reports into docs/reports and rebuild its dashboard
   store.py     runs and baselines on disk
   cli.py       command line
 examples/      sample suite and gate

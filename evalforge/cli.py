@@ -23,10 +23,12 @@ from .graders import build_judge
 from .loader import ConfigError, load_suite
 from .models import AgentConfig, CaseResult, RunResult
 from .report import append_github_summary, markdown_summary, render_dashboard, render_report, write
+from .publish import publish_run
 from .runner import run_suite
 from .store import DEFAULT_ROOT, Store
 
 EXIT_OK, EXIT_GATE_FAILED, EXIT_CONFIG, EXIT_RUNTIME = 0, 1, 2, 3
+PUBLISH_HELP = "Also save the report, Markdown summary and run data into this folder (e.g. docs/reports)."
 
 
 def _fail(msg: str, code: int) -> None:
@@ -167,9 +169,10 @@ def main(ctx: click.Context, root: str) -> None:
 @main.command()
 @with_options(run_options)
 @click.option("--report", "report_path", type=click.Path(dir_okay=False), help="Also write an HTML report.")
+@click.option("--publish-dir", type=click.Path(file_okay=False), help=PUBLISH_HELP)
 @click.pass_context
 def run(ctx, suite_path, agent, model, sets, judge, judge_model, ollama_host, trials, concurrency, tags,
-        cases, labels, report_path):
+        cases, labels, report_path, publish_dir):
     """Run a suite and save the results."""
     store = Store(ctx.obj["root"])
     r, path = _do_run(suite_path, agent, model, sets, judge, judge_model, ollama_host, trials,
@@ -180,6 +183,8 @@ def run(ctx, suite_path, agent, model, sets, judge, judge_model, ollama_host, tr
     click.echo(f"\nSaved {path}")
     if report_path:
         click.echo(f"Report {write(report_path, render_report(r, cmp))}")
+    if publish_dir:
+        click.echo(f"Published {publish_run(r, publish_dir, cmp, None, b)}")
 
 
 @main.command()
@@ -207,7 +212,8 @@ def compare(ctx, run_ref, baseline, suite):
 
 
 def _gate_and_report(store: Store, r: RunResult, gate_cfg: GateConfig, baseline: Optional[str],
-                     report_path: Optional[str], summary_md: Optional[str]) -> int:
+                     report_path: Optional[str], summary_md: Optional[str],
+                     publish_dir: Optional[str] = None) -> int:
     b = _baseline_for(store, r, baseline)
     cmp = compare_runs(r, b) if b else None
     result = evaluate_gate(r, gate_cfg, cmp)
@@ -222,6 +228,8 @@ def _gate_and_report(store: Store, r: RunResult, gate_cfg: GateConfig, baseline:
         Path(summary_md).write_text(md, encoding="utf-8")
     if report_path:
         click.echo(f"\nReport {write(report_path, render_report(r, cmp, result))}")
+    if publish_dir:
+        click.echo(f"Published {publish_run(r, publish_dir, cmp, result, b)}")
     click.echo("")
     if result.passed:
         click.secho("RELEASE GATE PASSED", fg="green", bold=True)
@@ -244,8 +252,9 @@ def _load_gate_or_fail(path: str) -> GateConfig:
 @click.option("--suite", help="Suite name, to resolve run ids.")
 @click.option("--report", "report_path", type=click.Path(dir_okay=False))
 @click.option("--summary-md", type=click.Path(dir_okay=False), help="Write a Markdown summary (e.g. for a PR comment).")
+@click.option("--publish-dir", type=click.Path(file_okay=False), help=PUBLISH_HELP)
 @click.pass_context
-def gate(ctx, run_ref, gate_path, baseline, suite, report_path, summary_md):
+def gate(ctx, run_ref, gate_path, baseline, suite, report_path, summary_md, publish_dir):
     """Apply release-gate thresholds to a run. Exits 1 if the gate fails."""
     store = Store(ctx.obj["root"])
     cfg = _load_gate_or_fail(gate_path)
@@ -253,7 +262,7 @@ def gate(ctx, run_ref, gate_path, baseline, suite, report_path, summary_md):
         r = store.resolve_run(run_ref, suite)
     except (FileNotFoundError, ConfigError) as e:
         _fail(str(e), EXIT_CONFIG)
-    sys.exit(_gate_and_report(store, r, cfg, baseline, report_path, summary_md))
+    sys.exit(_gate_and_report(store, r, cfg, baseline, report_path, summary_md, publish_dir))
 
 
 @main.command()
@@ -264,15 +273,16 @@ def gate(ctx, run_ref, gate_path, baseline, suite, report_path, summary_md):
               default=f"{DEFAULT_ROOT}/reports/latest.html", show_default=True)
 @click.option("--summary-md", type=click.Path(dir_okay=False))
 @click.option("--promote-on-pass", is_flag=True, help="Promote this run to baseline if the gate passes.")
+@click.option("--publish-dir", type=click.Path(file_okay=False), help=PUBLISH_HELP)
 @click.pass_context
 def ci(ctx, suite_path, agent, model, sets, judge, judge_model, ollama_host, trials, concurrency, tags,
-       cases, labels, gate_path, baseline, report_path, summary_md, promote_on_pass):
+       cases, labels, gate_path, baseline, report_path, summary_md, promote_on_pass, publish_dir):
     """Run + compare + gate + report in one step (for CI pipelines)."""
     store = Store(ctx.obj["root"])
     cfg = _load_gate_or_fail(gate_path)
     r, path = _do_run(suite_path, agent, model, sets, judge, judge_model, ollama_host, trials,
                       concurrency, tags, cases, labels, ctx.obj["root"])
-    code = _gate_and_report(store, r, cfg, baseline, report_path, summary_md)
+    code = _gate_and_report(store, r, cfg, baseline, report_path, summary_md, publish_dir)
     if code == EXIT_OK and promote_on_pass:
         click.echo(f"Promoted baseline {store.promote(r, path)}")
     sys.exit(code)
@@ -349,6 +359,26 @@ def dashboard(ctx, out):
         rp = write(out_p.parent / "runs" / f"{r.run_id}.html", render_report(r, cmp))
         links[r.run_id] = str(rp.relative_to(out_p.parent))
     click.echo(write(out_p, render_dashboard(runs, baselines, links)))
+
+
+@main.command()
+@click.argument("run_ref", default="latest")
+@click.option("--dir", "out_dir", default="docs/reports", show_default=True, type=click.Path(file_okay=False))
+@click.option("--suite")
+@click.option("--baseline", help="Baseline run id/path, or 'none' (default: promoted baseline).")
+@click.option("--gate", "-g", "gate_path", type=click.Path(exists=True, dir_okay=False))
+@click.pass_context
+def publish(ctx, run_ref, out_dir, suite, baseline, gate_path):
+    """Save a run's report into a docs folder and rebuild its dashboard."""
+    store = Store(ctx.obj["root"])
+    try:
+        r = store.resolve_run(run_ref, suite)
+    except (FileNotFoundError, ConfigError) as e:
+        _fail(str(e), EXIT_CONFIG)
+    b = _baseline_for(store, r, baseline)
+    cmp = compare_runs(r, b) if b else None
+    g = evaluate_gate(r, _load_gate_or_fail(gate_path), cmp) if gate_path else None
+    click.echo(publish_run(r, out_dir, cmp, g, b))
 
 
 @main.command()

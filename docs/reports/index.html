@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EvalForge dashboard</title>
+<style>
+.ef{color-scheme:light;--surface-1:#ffffff;--surface-2:#f6f6f4;--border:#e2e2de;--text-primary:#191919;--text-secondary:#666666;
+--series-1:#257de0;--series-2:#f47230;--good:#0aac23;--critical:#dc3c3d;--warning:#fbb315;--good-ink:#067a18;--critical-ink:#b42a2b}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .ef{color-scheme:dark;--surface-1:#191919;--surface-2:#222221;--border:#333331;
+--text-primary:#efefef;--text-secondary:#9c9c9c;--series-1:#338ced;--series-2:#e76624;--good-ink:#0aac23;--critical-ink:#eb6263}}
+:root[data-theme="dark"] .ef{color-scheme:dark;--surface-1:#191919;--surface-2:#222221;--border:#333331;--text-primary:#efefef;--text-secondary:#9c9c9c;
+--series-1:#338ced;--series-2:#e76624;--good-ink:#0aac23;--critical-ink:#eb6263}
+body{margin:0}
+.ef{background:var(--surface-1);color:var(--text-primary);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:28px clamp(16px,4vw,48px);box-sizing:border-box}
+.ef h1{font-size:22px;margin:0 0 4px}.ef h2{font-size:16px;margin:32px 0 10px}
+.ef .muted{color:var(--text-secondary)}.ef code{font:12px ui-monospace,monospace}
+.ef .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+.ef .tile{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+.ef .tile .v{font-size:24px;font-weight:600}.ef .tile .k{font-size:12px;color:var(--text-secondary)}
+.ef .delta{font-size:12px;color:var(--text-secondary)}
+.ef table{border-collapse:collapse;width:100%}.ef th,.ef td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.ef th{font-size:12px;color:var(--text-secondary);font-weight:500}
+.ef .num{text-align:right;font-variant-numeric:tabular-nums}
+.ef .badge{display:inline-flex;gap:6px;align-items:center;font-weight:600;padding:2px 10px;border-radius:999px;border:1.5px solid currentColor;font-size:13px}
+.ef .ok{color:var(--good-ink)}.ef .bad{color:var(--critical-ink)}.ef .warn{color:var(--text-primary)}
+.ef .hero{padding-right:80px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.ef .hero .badge{font-size:18px;padding:6px 16px}
+.ef details summary{cursor:pointer}.ef pre{white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin:6px 0;font:12px/1.45 ui-monospace,monospace;max-height:320px;overflow:auto}
+.ef .chart{position:relative}.ef .chart svg{display:block;width:100%;height:auto;overflow:visible}
+.ef .tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:none;white-space:nowrap}
+.ef .legend{display:flex;gap:16px;font-size:12px;color:var(--text-secondary);margin:4px 0 6px}.ef .legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:6px}
+.ef .toggle{float:right;background:none;border:1px solid var(--border);color:var(--text-secondary);border-radius:6px;padding:3px 10px;cursor:pointer}
+</style>
+<script>
+function efToggleTheme(){const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark"}
+</script>
+</head><body><div class="ef">
+<button class="toggle" onclick="efToggleTheme()">Theme</button>
+<h1>EvalForge dashboard</h1>
+<div class="muted">2 runs across 1 suite · generated 2026-12-17 06:07 UTC</div>
+
+
+
+<h2>support-agent</h2>
+<div class="tiles">
+  <div class="tile"><div class="k">Latest pass rate</div><div class="v">88.9%</div><div class="delta">8 / 9 · ollama:qwen2.5:1.5b</div></div>
+  <div class="tile"><div class="k">Latest mean score</div><div class="v">0.96</div><div class="delta">run 20261217T014257Z-fac99a</div></div>
+  <div class="tile"><div class="k">Baseline</div><div class="v">–</div><div class="delta">none promoted</div></div>
+</div>
+
+<div class="legend"><span><i style="background:var(--series-1)"></i>Pass rate</span><span><i style="background:repeating-linear-gradient(90deg,var(--series-2) 0 5px,transparent 5px 8px)"></i>Mean score (dashed)</span></div>
+<div class="chart" data-points='[{"agent": "ollama:qwen2.5:1.5b", "mean_score": 0.8777777777777778, "pass_rate": 0.7777777777777778, "run_id": "20261217T013851Z-8e2a5c"}, {"agent": "ollama:qwen2.5:1.5b", "mean_score": 0.9611111111111111, "pass_rate": 0.8888888888888888, "run_id": "20261217T014257Z-fac99a"}]'></div>
+
+<table style="margin-top:10px"><tr><th>Run</th><th>Agent</th><th>Started</th><th class="num">Pass rate</th><th class="num">Mean score</th><th class="num">Errors</th><th class="num">p95 latency</th><th>Report</th></tr>
+<tr><td><code>20261217T014257Z-fac99a</code></td><td>ollama:qwen2.5:1.5b</td><td class="muted">2026-12-17T01:42:57+00:00</td>
+<td class="num">88.9%</td><td class="num">0.96</td><td class="num">0</td><td class="num">31.66s</td>
+<td><a href="support-agent/20261217T014257Z-fac99a.html">open</a></td></tr><tr><td><code>20261217T013851Z-8e2a5c</code></td><td>ollama:qwen2.5:1.5b</td><td class="muted">2026-12-17T01:38:51+00:00</td>
+<td class="num">77.8%</td><td class="num">0.88</td><td class="num">0</td><td class="num">123.39s</td>
+<td><a href="support-agent/20261217T013851Z-8e2a5c.html">open</a></td></tr>
+</table>
+
+
+</div>
+<script>
+// Two series on one 0..1 axis: pass rate (series-1) and mean score (series-2), with crosshair tooltip.
+document.querySelectorAll(".chart").forEach(el => {
+  const pts = JSON.parse(el.dataset.points), W = 720, H = 200, L = 40, R = 90, T = 10, B = 24;
+  const x = i => L + (pts.length === 1 ? 0 : i * (W - L - R) / (pts.length - 1));
+  const y = v => T + (1 - v) * (H - T - B);
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Pass rate and mean score per run; see the table below for values");
+  const add = (tag, attrs, text) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; svg.appendChild(n); return n; };
+  [0, 0.5, 1].forEach(v => { add("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--border)", "stroke-width": 1});
+    add("text", {x: L - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "var(--text-secondary)"}, Math.round(v * 100) + "%"); });
+  const series = [["mean_score", "var(--series-2)", "Mean score", "6 4"], ["pass_rate", "var(--series-1)", "Pass rate", ""]];
+  series.forEach(([k, c, name, dash]) => {
+    add("polyline", {points: pts.map((p, i) => `${x(i)},${y(p[k])}`).join(" "), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round", "stroke-dasharray": dash});
+    pts.forEach((p, i) => add("circle", {cx: x(i), cy: y(p[k]), r: 4, fill: c, stroke: "var(--surface-1)", "stroke-width": 2}));
+  });
+  // direct labels at line ends, nudged apart if they collide
+  let ly = series.map(([k]) => y(pts[pts.length - 1][k]));
+  if (Math.abs(ly[0] - ly[1]) < 14) { const m = (ly[0] + ly[1]) / 2, up = ly[0] <= ly[1] ? -7 : 7; ly = [m + up, m - up]; }
+  series.forEach(([k, c, name], j) => add("text", {x: W - R + 8, y: ly[j] + 4, "font-size": 11, fill: "var(--text-primary)"}, name));
+  const cross = add("line", {y1: T, y2: H - B, stroke: "var(--text-secondary)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden"});
+  el.appendChild(svg);
+  const tip = document.createElement("div"); tip.className = "tip"; el.appendChild(tip);
+  svg.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) * W / r.width;
+    let i = 0, best = Infinity; pts.forEach((_, j) => { const d = Math.abs(x(j) - sx); if (d < best) { best = d; i = j; } });
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+    const p = pts[i];
+    tip.innerHTML = `<b>${p.run_id}</b><br>${p.agent}<br>Pass rate ${(p.pass_rate * 100).toFixed(1)}%<br>Mean score ${p.mean_score.toFixed(2)}`;
+    tip.style.display = "block";
+    const px = x(i) * r.width / W; tip.style.left = Math.min(px + 12, r.width - tip.offsetWidth) + "px"; tip.style.top = "0px";
+  });
+  svg.addEventListener("mouseleave", () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); });
+});
+</script>
+</body></html>
