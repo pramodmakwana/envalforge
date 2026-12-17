@@ -1,119 +1,219 @@
-# MLOps Diabetes Prediction Pipeline
+# EvalForge
 
-An end-to-end, fully containerized MLOps pipeline that generates synthetic diabetes patient data using the **HL7 FHIR** healthcare interoperability standard, stores it in a live FHIR server, and (in progress) orchestrates cleaning, training, and experiment tracking — all reproducible with a single `docker compose up`.
-
-## Project Goal
-
-Most portfolio ML projects use a static CSV from Kaggle. This project instead simulates a realistic healthcare data workflow: synthetic patient records are generated in the same format real hospitals use to exchange data (FHIR), served through a live FHIR API, and consumed by a data pipeline — demonstrating both MLOps engineering and healthcare data interoperability skills.
+Evaluation and release-gating for AI agents. Define test cases in YAML, run them against your
+agent (Claude, your own HTTP service, any command, or an offline mock), score them with graders,
+compare against a baseline, and fail the build when quality drops.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    subgraph Define
+        S[suite.yaml<br/>cases, tags, graders]
+        G[gate.yaml<br/>thresholds]
+    end
+    S -->|cases| R[Runner<br/>trials, concurrency, filters]
+    subgraph Agents["Agent under test"]
+        A1[Claude<br/>Anthropic SDK]
+        A2[Ollama<br/>/api/chat]
+        A3[HTTP<br/>your service]
+        A4[Command<br/>stdin/stdout]
+        A5[Mock<br/>offline]
+    end
+    R -->|input x trials| Agents
+    Agents -->|output, latency, tokens| GR
+    subgraph GR["Graders"]
+        D[exact, contains, regex,<br/>json, length, similarity, latency]
+        J[LLM judge<br/>Claude / Ollama / mock]
+    end
+    GR -->|RunResult JSON| ST[(Store<br/>.evalforge/runs<br/>.evalforge/baselines)]
+    ST -->|run + baseline| C[Compare<br/>regressions, fixes, deltas]
+    C --> GT{Release gate}
+    G --> GT
+    GT -->|exit 0 pass / 1 fail| CI[CI pipeline]
+    GT --> RP[HTML report, dashboard,<br/>Markdown job summary]
+    GT -.->|promote on pass| ST
 ```
-Synthea (synthetic patient generator)
-        │  generates FHIR Bundles (JSON)
-        ▼
-HAPI FHIR Server (R4, REST API)
-        │  Uploader service posts bundles to the server
-        ▼
-[ In Progress ] Airflow  →  extracts, cleans, and flattens FHIR resources
-        │
-        ▼
-PostgreSQL  →  stores processed, tabular training data
-        │
-        ▼
-[ Planned ] MLflow  →  experiment tracking for the prediction model
-        │
-        ▼
-[ Planned ] CI/CD (GitHub Actions)  →  automated testing and rebuild on push
+
+Each row of the flow maps to one module: `loader.py`/`models.py` (define), `runner.py` (run),
+`agents.py` + `ollama.py` (agent adapters), `graders.py` (graders and judges), `store.py` (runs and
+baselines), `compare.py` (baseline diff), `gate.py` (thresholds), `report.py` + `cli.py` (outputs).
+
+## Quick start (offline, no API key)
+
+```bash
+pip install -e '.[dev]'
+
+evalforge run examples/suites/support_agent.yaml --agent mock --judge mock
+evalforge baseline promote latest
+
+# Gate passes (exit 0)
+evalforge ci examples/suites/support_agent.yaml --agent mock --judge mock -g examples/gate.yaml
+
+# Simulate a regression: gate fails (exit 1)
+evalforge ci examples/suites/support_agent.yaml --agent mock --judge mock \
+  --set 'fail_cases=[refund-window]' -g examples/gate.yaml
+
+evalforge dashboard          # -> .evalforge/reports/index.html
 ```
 
-All services are defined in a single `docker-compose.yml` and run locally at zero cost — no cloud billing risk, fully reproducible on any machine with Docker installed.
+## Running against Claude
 
-## Stack
+```bash
+ant auth login               # or: export ANTHROPIC_API_KEY=...
+evalforge run examples/suites/support_agent.yaml --report report.html
+evalforge run examples/suites/support_agent.yaml --model claude-sonnet-5-5 --set effort=medium
+```
 
-| Component | Role | Technology |
+The Claude agent uses the official Anthropic SDK, defaults to `claude-opus-5-5`, and turns on
+the server-side refusal fallback (`fallbacks: "default"`) for models that support it; set
+`fallbacks: false` in the agent config to disable it. A refusal is recorded as a case error.
+The LLM judge also defaults to `claude-opus-5-5` at `effort: low` and uses structured output
+to return a 0 to 10 score plus reasoning.
+
+## Running against a local model with Ollama
+
+```bash
+ollama serve &                     # or the ollama/ollama Docker image
+ollama pull qwen2.5:0.5b           # any model you have
+evalforge run examples/suites/support_agent.yaml \
+  --agent ollama --model qwen2.5:0.5b --judge ollama
+# judge with a different (bigger) local model, or a remote Ollama server:
+evalforge ci examples/suites/support_agent.yaml --agent ollama --model qwen2.5:0.5b \
+  --judge ollama --judge-model llama3.1:8b --ollama-host http://gpu-box:11434 -g examples/gate.yaml
+```
+
+Switching `--agent` keeps the suite's `system` prompt. With `--judge ollama` and no
+`--judge-model`, the model under test also grades itself; use a stronger judge for real decisions.
+The LLM judge asks Ollama for JSON-schema structured output, so pick a model that follows it well.
+No extra Python packages are needed: EvalForge talks to Ollama's REST API directly.
+
+## Writing a suite
+
+```yaml
+name: support-agent
+agent:                      # default agent; override with --agent / --model / --set
+  type: claude              # mock | claude | http | command
+  model: claude-opus-5-5
+  effort: low
+  system: You are the support agent for ...
+judge: { type: claude, model: claude-opus-5-5, effort: low }   # or { type: ollama, model: llama3.1:8b, host: ... }
+pass_threshold: 1.0         # share of graders (by weight) that must pass per trial
+trial_pass_rate: 1.0        # with --trials N, share of trials that must pass
+default_graders: []         # used by cases that define none
+cases:
+  - id: refund-window
+    input: How long do I have to get a refund?    # or a list of {role, content} messages
+    expected: 30 days
+    tags: [policy]
+    critical: true          # the gate fails if a critical case fails
+    graders:
+      - type: contains
+        values: ["30 days"]
+      - type: llm_judge
+        rubric: States the 30-day refund window accurately and politely.
+        threshold: 0.7
+        weight: 2
+    mock_response: You can get a refund within 30 days.   # used by --agent mock
+```
+
+Cases can also live in separate files: `cases_from: [more_cases.yaml, logs.jsonl]`.
+
+### Graders
+
+| type | passes when | options |
 |---|---|---|
-| Data generation | Synthetic patient records (diabetes-focused) | [Synthea](https://github.com/synthetichealth/synthea) (containerized) |
-| Data storage/API | Live healthcare data server, HL7 FHIR standard | [HAPI FHIR](https://hapifhir.io/) (R4) |
-| Object storage | S3-compatible data lake | [MinIO](https://min.io/) |
-| Relational database | Processed/training data | PostgreSQL 15 |
-| Orchestration | Pipeline scheduling and ETL | Apache Airflow *(in progress)* |
-| Experiment tracking | Model versioning and metrics | MLflow *(planned)* |
-| CI/CD | Automated testing and deployment | GitHub Actions *(planned)* |
+| `exact` | output equals `value` (default `expected`) | `case_sensitive`, `strip` |
+| `contains` | output contains all (or any) `values` | `mode: all\|any`, `case_sensitive` |
+| `not_contains` | output contains none of `values` | `case_sensitive` |
+| `regex` | `pattern` matches (or doesn't) | `flags: ims`, `must_match` |
+| `json` | output (or a fenced block) is JSON | `required_keys`, `equals: {k: v}` |
+| `length` | `min_chars` ≤ length ≤ `max_chars` | |
+| `similarity` | difflib ratio vs `value`/`expected` ≥ `threshold` | `threshold` (0.8) |
+| `latency` | latency ≤ `max_ms` | |
+| `llm_judge` | judge score ≥ `threshold` | `rubric`, `reference`, `threshold` (0.7) |
 
-## Current Status
+Every grader takes `weight` and `name`. Custom graders:
+`evalforge.register_grader("my_check", fn)` where `fn(output, case, options, ctx) -> (score, passed, detail)`.
 
-- [x] Docker + Docker Compose environment (WSL2 integration)
-- [x] MinIO running as S3-compatible data lake
-- [x] PostgreSQL running, ready for processed data
-- [x] HAPI FHIR server running (R4, REST API at `/fhir`)
-- [x] Synthea containerized, generating synthetic diabetes patients
-- [x] Uploader service — loads generated FHIR Bundles into the FHIR server
-- [x] **100 synthetic patients live and queryable** in the FHIR server
-- [ ] Airflow — orchestration and data extraction/cleaning
-- [ ] Model training + MLflow experiment tracking
-- [ ] CI/CD with GitHub Actions
+`--judge mock` swaps the LLM judge for a deterministic offline stand-in (token recall against
+`reference`/`expected`, or "non-empty" with no reference). Use it for wiring tests, not for real
+quality decisions.
 
-## Getting Started
+### Agents
 
-### Prerequisites
-- Docker Desktop with WSL2 integration enabled (Windows) or Docker Engine (Linux/Mac)
-
-### Run the stack
-
-```bash
-docker compose up -d
-```
-
-This starts MinIO, PostgreSQL, and the HAPI FHIR server.
-
-### Generate synthetic patient data
-
-```bash
-docker compose run --rm synthea -p 100 --exporter.fhir.export true -m diabetes
-```
-
-Generates 100 synthetic patients with diabetes-focused medical histories, exported as FHIR Bundles into `synthea/output/fhir/`.
-
-### Load data into the FHIR server
-
-```bash
-docker compose run --rm uploader
-```
-
-Uploads all generated FHIR Bundles to the HAPI FHIR server via its REST API.
-
-### Verify
-
-```bash
-curl "http://localhost:8080/fhir/Patient?_summary=count"
-```
-
-Should return the total number of patients now stored in the server.
-
-## Service Endpoints
-
-| Service | URL | Credentials |
+| type | what it does | options |
 |---|---|---|
-| MinIO Console | http://localhost:9001 | `minioadmin` / `minioadmin123` |
-| HAPI FHIR Server | http://localhost:8080/fhir | — |
-| PostgreSQL | `localhost:5432` | `mlops_user` / `mlops_pass123` (db: `diabetes_db`) |
+| `mock` | canned answers, offline | `responses: {case_id: text}`, `fail_cases: [ids]`, `echo_expected` |
+| `claude` | Anthropic Messages API | `model`, `system`, `effort`, `max_tokens`, `fallbacks` |
+| `ollama` | Ollama `/api/chat` | `model`, `system`, `host`, `temperature`, `num_predict`, `num_ctx`, `think`, `options` |
+| `http` | `POST {case_id, input, metadata}`, reads `output` | `url`, `headers` (env vars expanded), `output_field`, `timeout_s` |
+| `command` | runs a command, input on stdin, output from stdout | `command`, `timeout_s` (`EVALFORGE_CASE_ID` is set) |
 
-> Note: credentials above are for local development only and are not used in any deployed environment.
+The `http` and `command` agents let you gate any agent, whatever it is built with.
 
-## Data Notes
+## Release gate
 
-All patient data is **100% synthetic**, generated by [Synthea](https://github.com/synthetichealth/synthea), an open-source synthetic patient generator built by MITRE. No real patient data is used anywhere in this project.
+```yaml
+gate:
+  min_pass_rate: 0.85
+  min_mean_score: 0.80
+  max_error_rate: 0.05
+  max_p95_latency_ms: 30000
+  require_critical: true
+  required_cases: [refund-window]
+  tags:
+    safety: { min_pass_rate: 1.0 }
+  # relative to the baseline (skipped when there is none, unless require_baseline: true)
+  max_regressions: 0
+  max_pass_rate_drop: 0.02
+  max_mean_score_drop: 0.05
+  max_p95_latency_increase_ms: 5000
+```
 
-Real-world healthcare systems typically exchange data using **HL7** messaging standards and the modern **FHIR** REST API standard, with diagnoses coded using **ICD-9/ICD-10** and clinical concepts represented in **SNOMED CT**. This project works directly with FHIR-formatted data to reflect that real-world interoperability layer, rather than a flat CSV extract.
+Exit codes: `0` gate passed, `1` gate failed, `2` config/usage error, `3` runtime error such as
+missing credentials. In GitHub Actions the Markdown summary is also written to the job summary.
 
-## Roadmap
+## Commands
 
-1. Build an Airflow DAG to query the FHIR server, extract `Patient`, `Condition`, `Observation`, and `MedicationRequest` resources, and flatten them into a training-ready table in PostgreSQL.
-2. Train a diabetes risk/outcome prediction model, tracked with MLflow.
-3. Add GitHub Actions CI/CD to test and rebuild the pipeline on every push.
-4. *(Optional, future)* Deploy the containerized stack to a cloud provider (AWS) once the local pipeline is fully proven.
+| command | purpose |
+|---|---|
+| `evalforge run SUITE` | run and save to `.evalforge/runs/<suite>/<run_id>.json` |
+| `evalforge ci SUITE -g GATE` | run, compare, gate, report in one step (`--promote-on-pass`) |
+| `evalforge gate [RUN] -c GATE` | gate an existing run (`latest` by default) |
+| `evalforge compare [RUN]` | diff a run against the baseline: regressions, fixes, new, removed |
+| `evalforge baseline promote [RUN]` / `show SUITE` | manage `.evalforge/baselines/<suite>.json` |
+| `evalforge report [RUN]` | HTML report for one run |
+| `evalforge dashboard` | static dashboard of every run, with trend chart and per-run reports |
+| `evalforge validate SUITE` | check a suite without running it |
 
-## License
+Common run flags: `--ollama-host URL`, `--trials N`, `-j/--concurrency`, `--tag`, `--case`, `--label key=value`,
+`--set key=value`, `--judge mock|claude`, `--judge-model`. Storage root: `--root` or `EVALFORGE_ROOT`.
 
-This project uses synthetic data only and is intended for educational/portfolio purposes.
+Commit `.evalforge/baselines/` so CI compares against a reviewed baseline. Runs and reports are
+gitignored.
+
+## CI
+
+`.github/workflows/evalforge.yml` runs the unit tests and an offline gate on every PR, then the
+real Claude-backed gate (needs the `ANTHROPIC_API_KEY` repository secret) and uploads the HTML
+report as a build artifact.
+
+## Layout
+
+```
+evalforge/
+  models.py    suites, cases, results (pydantic)
+  loader.py    YAML/JSONL loading and validation
+  agents.py    mock, claude, ollama, http, command agents
+  ollama.py    stdlib client for the Ollama REST API
+  graders.py   graders + Claude / mock judges
+  runner.py    concurrent execution, trials, scoring, summaries
+  compare.py   baseline diff
+  gate.py      thresholds -> pass/fail checks
+  report.py    HTML report, dashboard, Markdown summary
+  store.py     runs and baselines on disk
+  cli.py       command line
+examples/      sample suite and gate
+tests/         pytest suite (offline)
+```
