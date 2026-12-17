@@ -211,6 +211,20 @@ gate:
 Exit codes: `0` gate passed, `1` gate failed, `2` config/usage error, `3` runtime error such as
 missing credentials. In GitHub Actions the Markdown summary is also written to the job summary.
 
+## Example: gating a real multi-agent system
+
+[`examples/banking/`](examples/banking/README.md) gates
+[banking_ai_agent](https://github.com/pramodmakwana/banking_ai_agent), a five-agent bank
+onboarding system (document intelligence, policy RAG, investigation with safe text-to-SQL,
+actions over MCP, a critic, human approval for every write). A `command` adapter runs the
+banking project's own code per case; 36 cases check routing, policy citations, human approval,
+tipping off, prompt injection, SQL attacks and PII. On its first run the gate blocked the
+release on a real finding: raw names and dates of birth written to the audit log.
+
+```bash
+evalforge ci examples/banking/banking_agent.yaml --judge mock -g examples/banking/gate.yaml
+```
+
 ## Commands
 
 | command | purpose |
