@@ -1,5 +1,5 @@
 ## ✅ Release gate passed: support-agent
-Run `20261217T061046Z-a0d768` · agent `mock` · commit `87b2d27585`
+Run `20261217T072213Z-23b663` · agent `mock` · commit `cdd0ec7baf`
 
 | Metric | Value | Δ vs baseline |
 |---|---|---|
