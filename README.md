@@ -1,8 +1,21 @@
 # EvalForge
 
+[![CI](https://github.com/pramodmakwana/envalforge/actions/workflows/ci.yml/badge.svg)](https://github.com/pramodmakwana/envalforge/actions/workflows/ci.yml)
+
 Evaluation and release-gating for AI agents. Define test cases in YAML, run them against your
-agent (Claude, your own HTTP service, any command, or an offline mock), score them with graders,
+agent (Claude, a local Ollama model, your own HTTP service, any command, or an offline mock), score them with graders,
 compare against a baseline, and fail the build when quality drops.
+
+## Screenshots
+
+A real run of the example suite against `qwen2.5:1.5b` on Ollama, judged by `qwen2.5:3b`.
+8 of 9 cases passed, but the release gate failed because p95 latency (31.7s on CPU) exceeded the 30s limit.
+
+![EvalForge run report showing a failed release gate](docs/images/report.png)
+
+The dashboard tracks pass rate and mean score across runs and links each run's report.
+
+![EvalForge dashboard with pass-rate and mean-score trend](docs/images/dashboard.png)
 
 ## Architecture
 
@@ -195,9 +208,15 @@ gitignored.
 
 ## CI
 
-`.github/workflows/evalforge.yml` runs the unit tests and an offline gate on every PR, then the
-real Claude-backed gate (needs the `ANTHROPIC_API_KEY` repository secret) and uploads the HTML
-report as a build artifact.
+- `.github/workflows/ci.yml` runs on every push and pull request. It is fully offline: unit tests,
+  suite validation, then `evalforge ci` with the mock agent and mock judge against the committed
+  baseline in `.evalforge/baselines/`. The HTML report is uploaded as a build artifact. This is the
+  workflow behind the badge.
+- `.github/workflows/release-gate-claude.yml` runs the real gate against Claude. Start it by hand
+  from the Actions tab after adding an `ANTHROPIC_API_KEY` repository secret.
+
+To refresh the committed baseline after an intended change:
+`evalforge run examples/suites/support_agent.yaml --agent mock --judge mock && evalforge baseline promote latest`.
 
 ## Layout
 

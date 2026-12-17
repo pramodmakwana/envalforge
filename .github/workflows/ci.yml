@@ -1,0 +1,35 @@
+# Runs on every push and pull request. Fully offline: no API keys or model servers needed.
+# The release gate compares the mock run with the committed baseline in .evalforge/baselines/
+# and fails the job (exit code 1) if quality drops.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-and-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e '.[dev]'
+      - name: Unit tests
+        run: pytest -q
+      - name: Validate example suite
+        run: evalforge validate examples/suites/support_agent.yaml
+      - name: Release gate (mock agent, offline)
+        run: |
+          evalforge ci examples/suites/support_agent.yaml \
+            --agent mock --judge mock \
+            -g examples/gate.yaml \
+            --report evalforge-report.html
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evalforge-report
+          path: evalforge-report.html
