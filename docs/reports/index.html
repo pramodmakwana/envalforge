@@ -35,22 +35,24 @@ function efToggleTheme(){const r=document.documentElement;const dark=r.dataset.t
 </head><body><div class="ef">
 <button class="toggle" onclick="efToggleTheme()">Theme</button>
 <h1>EvalForge dashboard</h1>
-<div class="muted">2 runs across 1 suite · generated 2026-12-17 06:07 UTC</div>
+<div class="muted">3 runs across 1 suite · generated 2026-12-17 06:10 UTC</div>
 
 
 
 <h2>support-agent</h2>
 <div class="tiles">
-  <div class="tile"><div class="k">Latest pass rate</div><div class="v">88.9%</div><div class="delta">8 / 9 · ollama:qwen2.5:1.5b</div></div>
-  <div class="tile"><div class="k">Latest mean score</div><div class="v">0.96</div><div class="delta">run 20261217T014257Z-fac99a</div></div>
-  <div class="tile"><div class="k">Baseline</div><div class="v">–</div><div class="delta">none promoted</div></div>
+  <div class="tile"><div class="k">Latest pass rate</div><div class="v">100.0%</div><div class="delta">9 / 9 · mock</div></div>
+  <div class="tile"><div class="k">Latest mean score</div><div class="v">1.00</div><div class="delta">run 20261217T061046Z-a0d768</div></div>
+  <div class="tile"><div class="k">Baseline</div><div class="v">100.0%</div><div class="delta">20261217T060219Z-1be765</div></div>
 </div>
 
 <div class="legend"><span><i style="background:var(--series-1)"></i>Pass rate</span><span><i style="background:repeating-linear-gradient(90deg,var(--series-2) 0 5px,transparent 5px 8px)"></i>Mean score (dashed)</span></div>
-<div class="chart" data-points='[{"agent": "ollama:qwen2.5:1.5b", "mean_score": 0.8777777777777778, "pass_rate": 0.7777777777777778, "run_id": "20261217T013851Z-8e2a5c"}, {"agent": "ollama:qwen2.5:1.5b", "mean_score": 0.9611111111111111, "pass_rate": 0.8888888888888888, "run_id": "20261217T014257Z-fac99a"}]'></div>
+<div class="chart" data-points='[{"agent": "ollama:qwen2.5:1.5b", "mean_score": 0.8777777777777778, "pass_rate": 0.7777777777777778, "run_id": "20261217T013851Z-8e2a5c"}, {"agent": "ollama:qwen2.5:1.5b", "mean_score": 0.9611111111111111, "pass_rate": 0.8888888888888888, "run_id": "20261217T014257Z-fac99a"}, {"agent": "mock", "mean_score": 1.0, "pass_rate": 1.0, "run_id": "20261217T061046Z-a0d768"}]'></div>
 
 <table style="margin-top:10px"><tr><th>Run</th><th>Agent</th><th>Started</th><th class="num">Pass rate</th><th class="num">Mean score</th><th class="num">Errors</th><th class="num">p95 latency</th><th>Report</th></tr>
-<tr><td><code>20261217T014257Z-fac99a</code></td><td>ollama:qwen2.5:1.5b</td><td class="muted">2026-12-17T01:42:57+00:00</td>
+<tr><td><code>20261217T061046Z-a0d768</code></td><td>mock</td><td class="muted">2026-12-17T06:10:46+00:00</td>
+<td class="num">100.0%</td><td class="num">1.00</td><td class="num">0</td><td class="num">5ms</td>
+<td><a href="support-agent/20261217T061046Z-a0d768.html">open</a></td></tr><tr><td><code>20261217T014257Z-fac99a</code></td><td>ollama:qwen2.5:1.5b</td><td class="muted">2026-12-17T01:42:57+00:00</td>
 <td class="num">88.9%</td><td class="num">0.96</td><td class="num">0</td><td class="num">31.66s</td>
 <td><a href="support-agent/20261217T014257Z-fac99a.html">open</a></td></tr><tr><td><code>20261217T013851Z-8e2a5c</code></td><td>ollama:qwen2.5:1.5b</td><td class="muted">2026-12-17T01:38:51+00:00</td>
 <td class="num">77.8%</td><td class="num">0.88</td><td class="num">0</td><td class="num">123.39s</td>

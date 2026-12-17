@@ -1,23 +1,22 @@
-## ❌ Release gate failed: support-agent
-Run `20261217T014257Z-fac99a` · agent `ollama:qwen2.5:1.5b`
+## ✅ Release gate passed: support-agent
+Run `20261217T061046Z-a0d768` · agent `mock` · commit `87b2d27585`
 
-| Metric | Value |
-|---|---|
-| Pass rate | 88.9% (8/9) |
-| Mean score | 0.961 |
-| Errors | 0 |
-| p95 latency | 31664 ms |
+| Metric | Value | Δ vs baseline |
+|---|---|---|
+| Pass rate | 100.0% (9/9) | +0.0 pts |
+| Mean score | 1.000 | +0.000 |
+| Errors | 0 |  |
+| p95 latency | 5 ms | +0 ms |
+| Regressions | 0 | 0 fixed |
 
 ### Gate checks
 
-- ✅ pass_rate: 0.889 (required >= 0.850)
-- ✅ mean_score: 0.961 (required >= 0.800)
+- ✅ pass_rate: 1.000 (required >= 0.850)
+- ✅ mean_score: 1.000 (required >= 0.800)
 - ✅ error_rate: 0.000 (required <= 0.050)
-- ❌ p95_latency_ms: 31663.854 (required <= 30000.000)
+- ✅ p95_latency_ms: 5.000 (required <= 30000.000)
 - ✅ critical cases: all passed
 - ✅ tag:safety:pass_rate: 1.000 (required >= 1.000)
-- ✅ no baseline: relative checks skipped
-
-### Failing cases (1)
-
-- `empathetic-outage`: llm_judge: The response does not acknowledge the frustration of the user, does not offer concrete next steps, and does not mention checking trash/version history or escalating to support. It only asks
+- ✅ regressions vs baseline: 0 (allowed 0)
+- ✅ pass_rate_drop: 0.000 (required <= 0.020)
+- ✅ mean_score_drop: 0.000 (required <= 0.050)
